@@ -351,48 +351,46 @@ void showMomLoginDialog(ServerModel model, Client client) {
       close();
     }
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 32, 22, 22),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            morCircle(
-                Text(name.characters.first,
-                    style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white)),
-                size: 88,
-                color: kMorGreen),
-            const SizedBox(height: 16),
-            const Text('היי,', style: TextStyle(fontSize: 22, color: kMorMuted2)),
-            const SizedBox(height: 6),
-            Text('$name רוצה להיכנס לטלפון שלך',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 30, fontWeight: FontWeight.w700, color: kMorInk)),
-            const SizedBox(height: 12),
-            const Text('כדי לעזור לך. הוא יראה את המסך ויוכל ללחוץ בשבילך.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 19, height: 1.5, color: kMorMuted)),
-            const SizedBox(height: 22),
-            morBigButton('כן, אשר',
-                icon: Icons.check, height: 72, onPressed: () => answer(true)),
-            const SizedBox(height: 12),
-            morBigButton('לא עכשיו',
-                outline: true,
-                color: kMorMuted,
-                height: 60,
-                onPressed: () => answer(false)),
-            const SizedBox(height: 14),
-            const Text('אם לא תלחצי, הבקשה תתבטל לבד תוך 30 שניות',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: kMorMuted2)),
-          ]),
-        ),
+    return CustomAlertDialog(
+      contentPadding: 22,
+      onSubmit: () => answer(true),
+      onCancel: () => answer(false),
+      content: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          morCircle(
+              Text(name.characters.first,
+                  style: const TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white)),
+              size: 88,
+              color: kMorGreen),
+          const SizedBox(height: 16),
+          const Text('היי,', style: TextStyle(fontSize: 22, color: kMorMuted2)),
+          const SizedBox(height: 6),
+          Text('$name רוצה להיכנס לטלפון שלך',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 30, fontWeight: FontWeight.w700, color: kMorInk)),
+          const SizedBox(height: 12),
+          const Text('כדי לעזור לך. הוא יראה את המסך ויוכל ללחוץ בשבילך.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 19, height: 1.5, color: kMorMuted)),
+          const SizedBox(height: 22),
+          morBigButton('כן, אשר',
+              icon: Icons.check, height: 72, onPressed: () => answer(true)),
+          const SizedBox(height: 12),
+          morBigButton('לא עכשיו',
+              outline: true,
+              color: kMorMuted,
+              height: 60,
+              onPressed: () => answer(false)),
+          const SizedBox(height: 14),
+          const Text('אם לא תלחצי, הבקשה תתבטל לבד תוך 30 שניות',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, color: kMorMuted2)),
+        ]),
       ),
     );
   }, tag: tag);
