@@ -1,0 +1,145 @@
+name: Mor Android apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      lib-run-id:
+        description: "Run that built librustdesk.so and the bridge"
+        required: true
+        default: "47873617204"
+
+permissions:
+  actions: read
+  contents: write
+
+env:
+  ANDROID_FLUTTER_VERSION: "3.24.5"
+  RUST_VERSION: "1.75"
+  NDK_VERSION: "r28c"
+  TARGET: aarch64-linux-android
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Check signing key
+        env:
+          KS: ${{ secrets.MOR_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::Add the MOR_KEYSTORE_B64 secret first"
+            exit 1
+          fi
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+
+      - name: Install flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.ANDROID_FLUTTER_VERSION }}
+
+      - name: Patch flutter
+        run: |
+          cd $(dirname $(dirname $(which flutter)))
+          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
+
+      - name: Get Flutter packages
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
+      - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
+        id: setup-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+
+      - name: Download bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: bridge-artifact
+          path: ./
+          run-id: ${{ inputs.lib-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download librustdesk.so
+        uses: actions/download-artifact@v4
+        with:
+          name: librustdesk.so.${{ env.TARGET }}
+          path: ./prebuilt
+          run-id: ${{ inputs.lib-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare native libs and signing
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          KS: ${{ secrets.MOR_KEYSTORE_B64 }}
+        run: |
+          libdir=./flutter/android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p $libdir
+          cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so $libdir/
+          cp ./prebuilt/liblibrustdesk.so $libdir/librustdesk.so
+          echo "$KS" | base64 -d > ./flutter/android/app/mor.jks
+          cat > ./flutter/android/key.properties <<EOF
+          storePassword=mor-family-app
+          keyPassword=mor-family-app
+          keyAlias=mor
+          storeFile=mor.jks
+          EOF
+          sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" ./flutter/android/gradle.properties
+          cp ./flutter/android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+
+      - name: Build both apps
+        env:
+          MOM_ALLOWED_ID: ${{ secrets.MOM_ALLOWED_ID }}
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          export PATH=$JAVA_HOME/bin:$PATH
+          mkdir -p out
+          build_no=$(( $(date +%s) / 60 ))
+          build_role() {
+            role=$1; label=$2; file=$3
+            cp /tmp/AndroidManifest.xml ./flutter/android/app/src/main/AndroidManifest.xml
+            sed -i "s/android:label=\"RustDesk Input\"/android:label=\"$label\"/; s/android:label=\"RustDesk\"/android:label=\"$label\"/" ./flutter/android/app/src/main/AndroidManifest.xml
+            pushd flutter
+            APP_ROLE=$role flutter build apk --release --target-platform android-arm64 --split-per-abi \
+              --build-number "$build_no" \
+              --dart-define=APP_ROLE=$role \
+              --dart-define=MOM_ALLOWED_ID="$MOM_ALLOWED_ID"
+            mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../out/$file
+            popd
+          }
+          build_role mom "עזרה ממור" ezra-mimor.apk
+          build_role controller "שליטה באמא" shlita-beima.apk
+          ls -la out
+
+      - name: Verify signatures
+        run: |
+          apksigner=$(ls -d $ANDROID_HOME/build-tools/*/ | tail -n 1)apksigner
+          for f in out/*.apk; do
+            echo "== $f"
+            $apksigner verify --print-certs "$f" | grep -E "SHA-256|DN"
+          done
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mor-apps
+          path: out/*.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+        with:
+          prerelease: true
+          tag_name: mor-latest
+          name: עזרה ממור
+          files: out/*.apk

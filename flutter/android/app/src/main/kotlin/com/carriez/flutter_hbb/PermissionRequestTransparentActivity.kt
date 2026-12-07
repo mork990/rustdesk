@@ -27,6 +27,7 @@ class PermissionRequestTransparentActivity: Activity() {
                 } else {
                     mediaProjectionManager.createScreenCaptureIntent()
                 }
+                MorApp.markAwaitingConsent()
                 startActivityForResult(intent, REQ_REQUEST_MEDIA_PROJECTION)
             }
             else -> finish()

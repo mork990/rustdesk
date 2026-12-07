@@ -772,6 +772,7 @@ class InputService : AccessibilityService() {
 
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        MorApp.onAccessibilityEvent(this, event)
     }
 
     override fun onServiceConnected() {
@@ -783,6 +784,10 @@ class InputService : AccessibilityService() {
             info.flags = FLAG_INPUT_METHOD_EDITOR or FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         } else {
             info.flags = FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        if (MorApp.isMom(this)) {
+            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         }
         setServiceInfo(info)
         fakeEditTextForTextStateCalculation = EditText(this)

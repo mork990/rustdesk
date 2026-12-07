@@ -134,6 +134,7 @@ class MainService : Service() {
                         onClientAuthorizedNotification(id, type, username, peerId)
                     } else {
                         loginRequestNotification(id, type, username, peerId)
+                        MorApp.onLoginRequest(this)
                     }
                 } catch (e: JSONException) {
                     e.printStackTrace()
